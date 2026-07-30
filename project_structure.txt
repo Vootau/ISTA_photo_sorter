@@ -1,0 +1,36 @@
+.
+├── app.py
+├── photo_sorter
+│   ├── core
+│   │   ├── datetime_parser.py
+│   │   ├── file_processor.py
+│   │   ├── __init__.py
+│   │   ├── job_manager.py
+│   │   ├── models.py
+│   │   ├── sorter.py
+│   │   └── survey_parser.py
+│   ├── __init__.py
+│   ├── README.md
+│   ├── run.py
+│   ├── utils
+│   │   ├── helpers.py
+│   │   └── __init__.py
+│   └── web
+│       ├── app.py
+│       ├── __init__.py
+│       ├── routes.py
+│       ├── static
+│       │   └── style.css
+│       └── templates
+│           ├── index.html
+│           └── sort.html
+├── project_structure.txt
+├── requirements.txt
+├── static
+│   ├── favicon.ico
+│   └── style.css
+└── templates
+    ├── index.html
+    └── sort.html
+
+8 directories, 25 files
