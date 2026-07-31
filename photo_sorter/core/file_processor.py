@@ -2,7 +2,7 @@ import os
 import shutil
 from datetime import datetime, time
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Dict
 
 from PIL import Image
 from PIL.ExifTags import TAGS
@@ -66,7 +66,10 @@ class FileProcessor:
     
     @staticmethod
     def scan_images(folder: str) -> List[PhotoFile]:
-        """Сканирует папку и возвращает список фотофайлов с временем"""
+        """
+        Сканирует папку и возвращает список PhotoFile
+        Используется для построения словаря в sorter.py
+        """
         image_files = []
         for root, dirs, files in os.walk(folder):
             for f in files:
@@ -83,6 +86,25 @@ class FileProcessor:
         return image_files
     
     @staticmethod
+    def scan_images_to_dict(folder: str) -> Dict[str, Optional[str]]:
+        """
+        Сканирует папку и возвращает словарь:
+        {filename: EXIF-время_ЧЧ:ММ:СС или None}
+        Используется в sorter.py для быстрого доступа
+        """
+        result = {}
+        for root, dirs, files in os.walk(folder):
+            for f in files:
+                filepath = os.path.join(root, f)
+                if is_image_file(filepath):
+                    time_only = FileProcessor.get_exif_time(filepath)
+                    if time_only is not None:
+                        result[f] = time_only.strftime('%H:%M:%S')
+                    else:
+                        result[f] = None
+        return result
+    
+    @staticmethod
     def copy_file(
         source: str, 
         dest_folder: str, 
@@ -94,3 +116,11 @@ class FileProcessor:
         dest_path = get_unique_filename(dest_folder, base_name, ext)
         shutil.copy2(source, dest_path)
         return dest_path
+    
+    @staticmethod
+    def find_file_in_folder(folder: str, filename: str) -> Optional[str]:
+        """Ищет файл по имени в папке (рекурсивно)"""
+        for root, dirs, files in os.walk(folder):
+            if filename in files:
+                return os.path.join(root, filename)
+        return None

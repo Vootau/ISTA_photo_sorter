@@ -33,7 +33,6 @@
       const statusText = document.getElementById('statusText');
       const statusDetail = document.getElementById('statusDetail');
 
-      // === НОВЫЕ СТАТУСЫ ===
       if (data.status === 'not_found') {
         eventSource.close();
         statusText.textContent = '❌ Задача не найдена';
@@ -89,19 +88,42 @@
         textEl.textContent = processed + ' из ' + total + ' обработано';
 
         const copied = data.copied || 0;
+        const unsorted = total - copied;
+        
         statusText.textContent = '✅ Сортировка завершена!';
         statusDetail.textContent = '';
 
         const rc = document.getElementById('resultContainer');
         rc.style.display = 'block';
-        rc.innerHTML = `
+        
+        let html = `
           <div class="result-card">
             <div class="result-title">✅ Готово</div>
             <div class="result-detail">Скопировано фотографий: <strong>${copied}</strong> из ${data.total}</div>
-            <div class="result-detail" style="margin-top:4px;">Не сопоставлено: <strong>${data.total - copied}</strong></div>
-            ${copied < data.total ? '<div class="result-detail" style="margin-top:8px;color:var(--warning);">ℹ️ Несопоставленные фото помещены в папку <code>unsorted</code></div>' : ''}
-          </div>
+            <div class="result-detail" style="margin-top:4px;">Не сопоставлено: <strong>${unsorted}</strong></div>
         `;
+        
+        if (unsorted > 0) {
+          html += `<div class="result-detail" style="margin-top:8px;color:var(--warning);">
+            ℹ️ Несопоставленные фото помещены в папку <code>unsorted</code>
+          </div>`;
+        }
+        
+        // Дополнительная статистика, если есть
+        if (data.processed_files && data.processed_files.length > 0) {
+          html += `<div style="margin-top:12px;font-size:0.8rem;color:var(--text-secondary);">`;
+          html += `<strong>Папки с фото:</strong><br>`;
+          for (const item of data.processed_files) {
+            for (const [name, files] of Object.entries(item)) {
+              html += `<span style="margin-right:12px;">📁 ${name} (${files.length})</span>`;
+            }
+          }
+          html += `</div>`;
+        }
+        
+        html += `</div>`;
+        rc.innerHTML = html;
+        
         document.getElementById('backLink').style.display = 'inline-flex';
         eventSource.close();
         return;

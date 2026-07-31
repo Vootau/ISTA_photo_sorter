@@ -34,9 +34,15 @@
 <div style="margin-top: 8px;">
   <p style="font-size:0.75rem; color:var(--text-muted); line-height:1.5;">
     Поддерживаются форматы: <strong>CSV</strong> или <strong>XLSX</strong><br>
-    Формат данных: <code>Название, Время (ЧЧ:ММ или ЧЧ:ММ:СС)</code><br>
-    Например: <code>Здание столовой, 10:00</code><br>
-    <span style="color:var(--text-muted);">ℹ️ Время сравнивается только по минутам (ЧЧ:ММ). Дата берётся из файла обследования.</span>
+    Формат данных: <code>Название, Время (ЧЧ:ММ)</code><br>
+    Пример: <code>Здание столовой, 10:00</code><br>
+    <span style="color:var(--text-secondary);">
+      📌 Поддерживаются несколько значений времени через разделители:<br>
+      <code>КПП № 3, 11:50;11:53;12:00</code> — все три времени будут обработаны
+    </span><br>
+    <span style="color:var(--text-muted);">
+      ℹ️ Время сравнивается только по минутам (ЧЧ:ММ). Файлы без совпадений попадают в папку <code>unsorted</code>.
+    </span>
   </p>
 </div>
 
