@@ -1,0 +1,66 @@
+/* ============================================
+   folder-select.css — стили для кнопок выбора
+   Переиспользует переменные и классы из style.css
+   ============================================ */
+
+/* Контейнер для поля ввода + кнопки */
+.input-group {
+  display: flex;
+  gap: 10px;
+}
+
+.input-group .input-wrapper {
+  flex: 1;
+}
+
+/* Кнопка выбора папки */
+.btn-folder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 18px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+  min-width: 52px;
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+.btn-folder:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: var(--accent);
+  box-shadow: 0 0 20px var(--accent-glow);
+  transform: translateY(-1px);
+}
+
+.btn-folder:active {
+  transform: translateY(0);
+}
+
+/* Кнопка выбора файла (CSV) — переиспользуем success-акцент */
+.btn-file {
+  background: rgba(0, 214, 143, 0.1);
+  border-color: rgba(0, 214, 143, 0.2);
+}
+
+.btn-file:hover {
+  background: rgba(0, 214, 143, 0.2);
+  border-color: var(--success);
+  box-shadow: 0 0 20px rgba(0, 214, 143, 0.2);
+}
+
+/* Адаптация под мобильные */
+@media (max-width: 600px) {
+  .input-group {
+    flex-direction: column;
+  }
+  .btn-folder {
+    width: 100%;
+  }
+}

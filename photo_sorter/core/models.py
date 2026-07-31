@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
 from typing import Optional, List, Dict, Any
 
 @dataclass
@@ -19,6 +19,8 @@ class PhotoFile:
     path: str
     dt: datetime
     filename: str
+    time_only: Optional[time] = None
+   
     
     @property
     def extension(self) -> str:

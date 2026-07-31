@@ -1,0 +1,51 @@
+<!-- descriptor-selector.html -->
+<!-- Компонент для выбора корневой папки через дескриптор -->
+
+<div class="form-group descriptor-selector">
+    <label for="selectedRootFolder">Корневая папка проекта</label>
+    <div class="input-group">
+        <div class="input-wrapper">
+            <input type="text" id="selectedRootFolder" 
+                   placeholder="Выберите корневую папку для проекта" 
+                   readonly>
+        </div>
+        <button type="button" class="btn-folder" id="selectRootFolderBtn">
+            <span class="icon">📁</span> Выбрать
+        </button>
+    </div>
+    <div style="font-size:0.7rem; color:var(--text-muted); margin-top:4px;">
+        Выберите корневую папку, в которой находятся ваши фото и будет создана структура
+    </div>
+    <div class="error-text" id="root_folder_error"></div>
+</div>
+
+<!-- Блок со статусом сканирования -->
+<div id="scanStatus" style="display:none; margin-top:12px;">
+    <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="scanProgressFill" style="width:0%;"></div>
+    </div>
+    <div class="progress-text" id="scanStatusText">Подготовка...</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const selectBtn = document.getElementById('selectRootFolderBtn');
+    const rootInput = document.getElementById('selectedRootFolder');
+    
+    if (selectBtn) {
+        selectBtn.addEventListener('click', async function() {
+            try {
+                const handle = await DescriptorScanner.selectRootFolder();
+                if (handle) {
+                    rootInput.value = handle.name;
+                    rootInput.dataset.rootName = handle.name;
+                    rootInput.classList.remove('error');
+                    document.getElementById('root_folder_error').classList.remove('visible');
+                }
+            } catch (err) {
+                console.error('Ошибка выбора папки:', err);
+            }
+        });
+    }
+});
+</script>

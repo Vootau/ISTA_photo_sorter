@@ -5,34 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Photo Sorter — Сортировка...</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <h1>Photo Sorter</h1>
-      <p>Сортировка фотографий</p>
-    </div>
-
-    <div class="glass sort-container" id="sortContainer">
-      <div class="status-text" id="statusText">Подготовка...</div>
-      <div class="status-detail" id="statusDetail">Сканирование файлов</div>
-
-      <div class="progress-wrapper">
-        <div class="progress-bar-bg">
-          <div class="progress-bar-fill" id="progressFill"></div>
-        </div>
-      </div>
-
-      <div class="progress-percent" id="progressPercent">0%</div>
-      <div class="progress-text" id="progressText">0 из 0</div>
-
-      <div id="resultContainer" style="display:none;"></div>
-    </div>
-
-    <a href="/" class="back-link" id="backLink" style="display:none;">
-      &larr; На главную
-    </a>
+    {% include 'components/sort-header.html' %}
+    {% include 'components/sort-progress.html' %}
   </div>
 
   <script>
@@ -45,7 +22,7 @@
     };
 
     eventSource.onerror = function() {
-      document.getElementById('statusText').textContent = 'Ошибка соединения';
+      document.getElementById('statusText').textContent = '❌ Ошибка соединения';
       document.getElementById('backLink').style.display = 'inline-flex';
     };
 
@@ -56,25 +33,37 @@
       const statusText = document.getElementById('statusText');
       const statusDetail = document.getElementById('statusDetail');
 
+      // === НОВЫЕ СТАТУСЫ ===
       if (data.status === 'not_found') {
-        statusText.textContent = 'Задача не найдена';
+        eventSource.close();
+        statusText.textContent = '❌ Задача не найдена';
+        statusDetail.textContent = 'Возможно, задача была удалена или истекло время ожидания';
+        document.getElementById('backLink').style.display = 'inline-flex';
+        return;
+      }
+
+      if (data.status === 'timeout') {
+        eventSource.close();
+        statusText.textContent = '⏰ Превышено время ожидания';
+        statusDetail.textContent = 'Сортировка заняла слишком много времени. Попробуйте запустить заново.';
         document.getElementById('backLink').style.display = 'inline-flex';
         return;
       }
 
       if (data.status === 'scanning') {
-        statusText.textContent = 'Сканирование...';
+        statusText.textContent = '🔍 Сканирование...';
         statusDetail.textContent = 'Поиск фотографий и чтение метаданных';
         fill.classList.add('pulsing');
         return;
       }
 
       if (data.status === 'queued') {
-        statusText.textContent = 'В очереди...';
+        statusText.textContent = '⏳ В очереди...';
+        statusDetail.textContent = 'Ожидание начала обработки';
         return;
       }
 
-      if (data.status === 'processing' || data.status === 'completed') {
+      if (data.status === 'processing') {
         const total = data.total || 1;
         const processed = data.processed || 0;
         const percent = Math.round((processed / total) * 100);
@@ -82,51 +71,59 @@
         fill.style.width = percent + '%';
         percentEl.textContent = percent + '%';
         textEl.textContent = processed + ' из ' + total + ' обработано';
+        statusText.textContent = '🔄 Сортировка...';
+        statusDetail.textContent = 'Копирование файлов в соответствующие папки';
+        fill.classList.add('pulsing');
+        return;
+      }
 
-        if (data.status === 'processing') {
-          statusText.textContent = 'Сортировка...';
-          statusDetail.textContent = 'Копирование файлов в соответствующие папки';
-          fill.classList.add('pulsing');
-        }
+      if (data.status === 'completed') {
+        const total = data.total || 1;
+        const processed = data.processed || 0;
+        const percent = Math.round((processed / total) * 100);
 
-        if (data.status === 'completed') {
-          fill.classList.remove('pulsing');
-          fill.classList.add('completed');
-          fill.style.width = '100%';
-          percentEl.textContent = '100%';
+        fill.classList.remove('pulsing');
+        fill.classList.add('completed');
+        fill.style.width = '100%';
+        percentEl.textContent = '100%';
+        textEl.textContent = processed + ' из ' + total + ' обработано';
 
-          const copied = data.copied || 0;
-          statusText.textContent = 'Сортировка завершена!';
-          statusDetail.textContent = '';
+        const copied = data.copied || 0;
+        statusText.textContent = '✅ Сортировка завершена!';
+        statusDetail.textContent = '';
 
-          const rc = document.getElementById('resultContainer');
-          rc.style.display = 'block';
-          rc.innerHTML = `
-            <div class="result-card">
-              <div class="result-title">Готово</div>
-              <div class="result-detail">Скопировано фотографий: <strong>${copied}</strong> из ${data.total}</div>
-              <div class="result-detail" style="margin-top:4px;">Не сопоставлено: <strong>${data.total - copied}</strong></div>
-            </div>
-          `;
-          document.getElementById('backLink').style.display = 'inline-flex';
-        }
+        const rc = document.getElementById('resultContainer');
+        rc.style.display = 'block';
+        rc.innerHTML = `
+          <div class="result-card">
+            <div class="result-title">✅ Готово</div>
+            <div class="result-detail">Скопировано фотографий: <strong>${copied}</strong> из ${data.total}</div>
+            <div class="result-detail" style="margin-top:4px;">Не сопоставлено: <strong>${data.total - copied}</strong></div>
+            ${copied < data.total ? '<div class="result-detail" style="margin-top:8px;color:var(--warning);">ℹ️ Несопоставленные фото помещены в папку <code>unsorted</code></div>' : ''}
+          </div>
+        `;
+        document.getElementById('backLink').style.display = 'inline-flex';
+        eventSource.close();
+        return;
       }
 
       if (data.status === 'error') {
         fill.classList.remove('pulsing');
         fill.style.width = '0%';
-        statusText.textContent = 'Ошибка';
+        statusText.textContent = '❌ Ошибка';
         statusDetail.textContent = '';
 
         const rc = document.getElementById('resultContainer');
         rc.style.display = 'block';
         rc.innerHTML = `
           <div class="error-card">
-            <div class="error-title">Ошибка</div>
+            <div class="error-title">❌ Ошибка</div>
             <div class="error-detail">${data.error || 'Неизвестная ошибка'}</div>
           </div>
         `;
         document.getElementById('backLink').style.display = 'inline-flex';
+        eventSource.close();
+        return;
       }
     }
   </script>

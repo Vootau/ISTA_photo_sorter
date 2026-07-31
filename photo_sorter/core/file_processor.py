@@ -1,6 +1,6 @@
 import os
 import shutil
-from datetime import datetime
+from datetime import datetime, time
 from pathlib import Path
 from typing import List, Optional
 
@@ -15,8 +15,11 @@ class FileProcessor:
     """Обработчик файлов изображений"""
     
     @staticmethod
-    def get_exif_datetime(filepath: str) -> Optional[datetime]:
-        """Извлекает дату/время из EXIF метаданных"""
+    def get_exif_time(filepath: str) -> Optional[time]:
+        """
+        Извлекает ТОЛЬКО время из EXIF метаданных (игнорируя дату)
+        Возвращает объект time или None
+        """
         try:
             img = Image.open(filepath)
             exif_data = img._getexif()
@@ -25,15 +28,17 @@ class FileProcessor:
                 for tag_id, value in exif_data.items():
                     tag_name = TAGS.get(tag_id, tag_id)
                     if tag_name == 'DateTimeOriginal':
-                        return datetime.strptime(value, '%Y:%m:%d %H:%M:%S')
+                        dt = datetime.strptime(value, '%Y:%m:%d %H:%M:%S')
+                        return dt.time()
                 
                 # Затем ищем DateTime
                 for tag_id, value in exif_data.items():
                     tag_name = TAGS.get(tag_id, tag_id)
                     if tag_name == 'DateTime':
-                        return datetime.strptime(value, '%Y:%m:%d %H:%M:%S')
+                        dt = datetime.strptime(value, '%Y:%m:%d %H:%M:%S')
+                        return dt.time()
         except Exception:
-            pass
+            return None
         return None
     
     @staticmethod
@@ -45,23 +50,34 @@ class FileProcessor:
     @staticmethod
     def get_photo_dt(filepath: str) -> datetime:
         """Получает дату/время фото (сначала EXIF, затем файл)"""
-        dt = FileProcessor.get_exif_datetime(filepath)
-        if dt is None:
-            dt = FileProcessor.get_file_datetime(filepath)
-        return dt
+        try:
+            img = Image.open(filepath)
+            exif_data = img._getexif()
+            if exif_data:
+                for tag_id, value in exif_data.items():
+                    tag_name = TAGS.get(tag_id, tag_id)
+                    if tag_name == 'DateTimeOriginal':
+                        return datetime.strptime(value, '%Y:%m:%d %H:%M:%S')
+                    if tag_name == 'DateTime':
+                        return datetime.strptime(value, '%Y:%m:%d %H:%M:%S')
+        except Exception:
+            pass
+        return datetime.fromtimestamp(os.path.getmtime(filepath))
     
     @staticmethod
     def scan_images(folder: str) -> List[PhotoFile]:
-        """Сканирует папку и возвращает список фотофайлов"""
+        """Сканирует папку и возвращает список фотофайлов с временем"""
         image_files = []
         for root, dirs, files in os.walk(folder):
             for f in files:
                 filepath = os.path.join(root, f)
                 if is_image_file(filepath):
                     dt = FileProcessor.get_photo_dt(filepath)
+                    time_only = FileProcessor.get_exif_time(filepath)
                     image_files.append(PhotoFile(
                         path=filepath,
                         dt=dt,
+                        time_only=time_only,
                         filename=f
                     ))
         return image_files

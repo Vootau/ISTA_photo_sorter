@@ -3,79 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
   <title>Photo Sorter — Сортировка фотографий</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/folder-select.css') }}">
+  <!-- Новые стили для дескрипторов (пока отключены) -->
+  <!-- <link rel="stylesheet" href="{{ url_for('static', filename='css/descriptor.css') }}"> -->
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <h1>Photo Sorter</h1>
-      <p>Сортировка фотографий по метаданным и файлу обследования</p>
-    </div>
+    {% include 'components/header.html' %}
+
+    <!-- Компонент выбора корневой папки (пока отключен) -->
+    <!-- {% include 'components/descriptor-selector.html' %} -->
 
     <form id="sortForm" class="glass" novalidate>
-      <div class="form-group">
-        <label for="photo_folder">Путь к папке с фотографиями</label>
-        <div class="input-wrapper">
-          <input type="text" id="photo_folder" name="photo_folder" placeholder="/home/user/photos" required>
-        </div>
-        <div class="error-text" id="photo_folder_error"></div>
-      </div>
-
-      <div class="form-group">
-        <label for="save_path">Место для сохранения проекта</label>
-        <div class="input-wrapper">
-          <input type="text" id="save_path" name="save_path" placeholder="/home/user/sorted_project" required>
-        </div>
-        <div class="error-text" id="save_path_error"></div>
-      </div>
-
-      <div class="form-group">
-        <label for="survey_path">Путь к файлу обследования (CSV)</label>
-        <div class="input-wrapper">
-          <input type="text" id="survey_path" name="survey_path" placeholder="/home/user/survey.csv" required>
-        </div>
-        <div class="error-text" id="survey_path_error"></div>
-      </div>
-
-      <div style="margin-top: 8px;">
-        <p style="font-size:0.75rem; color:var(--text-muted); line-height:1.5;">
-          Формат CSV: <code>Название, Время_начала, Время_окончания</code><br>
-          Например: <code>Окно_1, 2024-01-15 10:00:00, 2024-01-15 10:30:00</code>
-        </p>
-      </div>
-
-      <div style="margin-top: 24px;">
-        <button type="submit" class="btn btn-primary" id="sortBtn">
-          Сортировать
-        </button>
-      </div>
+      {% include 'components/form-fields.html' %}
     </form>
 
-    {% if projects %}
-    <div class="recent-projects glass">
-      <h2>Недавние проекты</h2>
-      <div class="recent-list">
-        {% for p in projects %}
-        <div class="recent-item" onclick="openProject('{{ p.save_path|e }}', '{{ p.photo_folder|e }}', '{{ p.survey_path|e }}')">
-          <div class="info">
-            <div class="name">{{ p.save_path|e }}</div>
-            <div class="meta">{{ p.created_at }} &middot; {{ p.count }}/{{ p.total }} фото</div>
-          </div>
-          <span class="badge">{{ p.count }}</span>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    {% endif %}
-
-    <div id="errorContainer" style="display:none;" class="glass" style="border-color: rgba(255,107,107,0.3);">
-      <div id="errorList"></div>
-    </div>
+    {% include 'components/recent-projects.html' %}
+    {% include 'components/error-container.html' %}
   </div>
 
   <script>
+    // === СУЩЕСТВУЮЩАЯ ЛОГИКА (без изменений) ===
     function openProject(savePath, photoFolder, surveyPath) {
       document.getElementById('photo_folder').value = photoFolder;
       document.getElementById('save_path').value = savePath;
@@ -162,5 +113,13 @@
       list.appendChild(p);
     }
   </script>
+
+  <!-- Существующие JS -->
+  <script src="{{ url_for('static', filename='js/folder-selector.js') }}"></script>
+  
+  <!-- Новые JS для дескрипторов (пока отключены) -->
+  <!-- <script src="{{ url_for('static', filename='js/descriptor-scanner.js') }}"></script> -->
+  <!-- <script src="{{ url_for('static', filename='js/descriptor-copier.js') }}"></script> -->
+  <!-- <script src="{{ url_for('static', filename='js/descriptor-main.js') }}"></script> -->
 </body>
 </html>

@@ -16,4 +16,4 @@ from photo_sorter.web.app import app
 if __name__ == '__main__':
     print("📸 Photo Sorter (новая версия) запущен!")
     print("🌐 Откройте: http://127.0.0.1:5001")
-    app.run(debug=True, host='127.0.0.1', port=5001)
+    app.run(debug=True, host='127.0.0.1', port=5001, use_reloader=False)
