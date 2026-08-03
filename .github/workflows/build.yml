@@ -42,7 +42,7 @@ jobs:
         shell: bash
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}
           path: dist/photo-sorter${{ matrix.os == 'windows-latest' && '.exe' || '' }}
