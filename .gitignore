@@ -1,9 +1,50 @@
+# Python
 __pycache__/
 *.pyc
-.env
-*.log
-.DS_Store
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+*.whl
+
+# Virtual Environment
+venv/
+env/
+ENV/
 .venv/
-результат/
-фото/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+*.log
+*.tmp
+*.temp
 *.xlsx
+*.xls
+*.docx
+!example.docx
+mapping.json
+unsorted/
+
+# Flask
+instance/
+.webassets-cache
+
+# PyInstaller
+*.spec
+
+# Folders_test
+фото/
+результат/
