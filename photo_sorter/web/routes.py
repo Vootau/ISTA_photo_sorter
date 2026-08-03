@@ -4,6 +4,10 @@ import time
 import shutil
 from pathlib import Path
 from datetime import datetime
+import tkinter as tk
+from tkinter import filedialog
+import threading
+
 
 from flask import render_template, request, jsonify, Response, stream_with_context
 
@@ -185,3 +189,53 @@ def analyze_survey():
         })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+@app.route('/api/select-folder', methods=['POST'])
+def select_folder():
+    """Открывает диалог выбора папки через tkinter"""
+    def _select():
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes('-topmost', True)
+        path = filedialog.askdirectory(title="Выберите папку с фотографиями")
+        root.destroy()
+        return path
+    
+    result = {}
+    def run_dialog():
+        result['path'] = _select()
+    
+    thread = threading.Thread(target=run_dialog)
+    thread.start()
+    thread.join()
+    
+    return jsonify({'path': result.get('path', '')})
+
+
+@app.route('/api/select-file', methods=['POST'])
+def select_file():
+    """Открывает диалог выбора файла через tkinter"""
+    def _select():
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes('-topmost', True)
+        path = filedialog.askopenfilename(
+            title="Выберите файл обследования",
+            filetypes=[
+                ("Документы Word", "*.docx"),
+                ("CSV файлы", "*.csv"),
+                ("Все файлы", "*.*")
+            ]
+        )
+        root.destroy()
+        return path
+    
+    result = {}
+    def run_dialog():
+        result['path'] = _select()
+    
+    thread = threading.Thread(target=run_dialog)
+    thread.start()
+    thread.join()
+    
+    return jsonify({'path': result.get('path', '')})
