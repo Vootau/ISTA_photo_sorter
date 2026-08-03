@@ -1,14 +1,17 @@
 import os
 import json
 import time
+import shutil
 from pathlib import Path
 from datetime import datetime
 
-from flask import render_template, request, jsonify, Response, stream_with_context, current_app
+from flask import render_template, request, jsonify, Response, stream_with_context
 
 from photo_sorter.web.app import app
 from photo_sorter.core.models import SortConfig
 from photo_sorter.core.job_manager import JobManager
+from photo_sorter.core.sorter import PhotoSorter
+from photo_sorter.core.survey_parser import SurveyParser
 
 PROJECTS_FILE = Path.home() / '.photo_sorter_projects.json'
 job_manager = JobManager()
@@ -49,11 +52,13 @@ def start_sort():
 
     errors = []
 
+    # Валидация photo_folder
     if not photo_folder:
         errors.append('Укажите путь к папке с фотографиями')
     elif not os.path.isdir(photo_folder):
         errors.append('Указанная папка с фотографиями не существует')
 
+    # Валидация save_path
     if not save_path:
         errors.append('Укажите место для сохранения проекта')
     else:
@@ -62,31 +67,33 @@ def start_sort():
         except Exception:
             errors.append('Не удалось создать папку для сохранения. Проверьте права доступа')
 
+    # Валидация survey_path (только DOCX)
     if not survey_path:
-        errors.append('Укажите путь к файлу обследования')
+        errors.append('Укажите путь к файлу обследования (DOCX)')
     elif not os.path.isfile(survey_path):
         errors.append('Указанный файл обследования не найден')
     else:
         ext = os.path.splitext(survey_path)[1].lower()
-        if ext in ['.xlsx', '.xls']:
-            try:
-                import openpyxl
-                wb = openpyxl.load_workbook(survey_path, read_only=True)
-                wb.close()
-            except ImportError:
-                errors.append('Для чтения XLSX требуется установить библиотеку openpyxl')
-            except Exception as e:
-                errors.append(f'Не удалось прочитать XLSX файл: {str(e)}')
+        if ext != '.docx':
+            errors.append('Поддерживается только формат DOCX. Пожалуйста, выберите файл .docx')
         else:
+            # Проверяем, что файл читается
             try:
-                with open(survey_path, 'r', encoding='utf-8-sig') as f:
-                    f.read(100)
-            except Exception:
-                errors.append('Не удалось прочитать файл обследования. Проверьте кодировку (UTF-8)')
+                from docx import Document
+                doc = Document(survey_path)
+                # Проверяем, что есть хоть одна таблица
+                if not doc.tables:
+                    errors.append('DOCX файл не содержит таблиц с данными')
+                doc = None  # освобождаем память
+            except ImportError:
+                errors.append('Для чтения DOCX требуется установить библиотеку python-docx')
+            except Exception as e:
+                errors.append(f'Не удалось прочитать DOCX файл: {str(e)}')
 
     if errors:
         return jsonify({'success': False, 'errors': errors}), 400
 
+    # Создаём конфиг и запускаем сортировку
     config = SortConfig(
         photo_folder=photo_folder,
         save_path=save_path,
@@ -117,7 +124,7 @@ def progress(job_id):
                 break
             
             attempts += 1
-            if attempts > 300:
+            if attempts > 300:  # ~90 секунд
                 yield f'data: {json.dumps({"status": "timeout"})}\n\n'
                 break
             
@@ -145,5 +152,36 @@ def open_project():
     return jsonify({'success': True, 'project': {'save_path': save_path}})
 
 
-if __name__ == '__main__':
-    app.run(debug=True, host='127.0.0.1', port=5000)
+@app.route('/api/analyze', methods=['POST'])
+def analyze_survey():
+    """
+    API для анализа DOCX без сортировки
+    Принимает: { "survey_path": "/path/to/file.docx" }
+    Возвращает: { "main_name", "main_date", "mappings", "errors", "warnings" }
+    """
+    data = request.get_json()
+    if not data or 'survey_path' not in data:
+        return jsonify({'error': 'Не указан путь к файлу'}), 400
+    
+    survey_path = normalize_path(data['survey_path'])
+    if not os.path.isfile(survey_path):
+        return jsonify({'error': 'Файл не найден'}), 404
+    
+    ext = os.path.splitext(survey_path)[1].lower()
+    if ext != '.docx':
+        return jsonify({'error': 'Поддерживается только DOCX'}), 400
+    
+    try:
+        parser = SurveyParser(survey_path)
+        main_name, main_date, mappings = parser.parse()
+        
+        return jsonify({
+            'success': True,
+            'main_name': main_name,
+            'main_date': main_date,
+            'mappings': mappings,
+            'total_objects': len(set(m['object'] for m in mappings)),
+            'total_files': sum(len(m['source_files']) for m in mappings)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500

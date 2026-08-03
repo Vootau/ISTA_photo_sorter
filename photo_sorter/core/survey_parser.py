@@ -5,43 +5,56 @@ from pathlib import Path
 
 from photo_sorter.core.models import SurveyObject
 from photo_sorter.core.datetime_parser import parse_datetime
-from photo_sorter.core.xlsx_parser import XLSXParser
+from photo_sorter.core.docx_parser import DOCXParser
 from photo_sorter.utils.helpers import extract_times_from_string, normalize_object_name
 
 
 class SurveyParser:
-    """Парсер файлов обследования (CSV или XLSX)"""
+    """Парсер файлов обследования (DOCX или CSV)"""
     
     def __init__(self, filepath: str):
         self.filepath = Path(filepath)
         self._headers: List[str] = []
         self._has_header: bool = False
-        self._main_date: Optional[datetime] = None
+        self._main_date: Optional[str] = None
         self._main_name: Optional[str] = None
+        self._warnings: List[str] = []  # <-- ДОБАВЛЕНО
         
-    def parse(self) -> Tuple[Optional[str], Optional[datetime], Dict[str, List[str]]]:
+    def parse(self) -> Tuple[Optional[str], Optional[str], List[Dict[str, any]]]:
         """
         Парсит файл и возвращает:
-            - main_name: общее название (из XLSX) или None
-            - main_date: дата обследования (из XLSX) или None
-            - objects_dict: {нормализованное_название: [время1, время2, ...]}
+            - main_name: общее название (из DOCX) или None
+            - main_date: дата обследования (из DOCX) или None
+            - mappings: список словарей {object, label, source_files}
         """
-        if self.filepath.suffix.lower() in ['.xlsx', '.xls']:
-            return self._parse_xlsx()
-        else:
+        ext = self.filepath.suffix.lower()
+        
+        if ext == '.docx':
+            return self._parse_docx()
+        elif ext == '.csv':
             return self._parse_csv()
+        else:
+            raise ValueError(f"Неподдерживаемый формат: {ext}. Поддерживаются: .docx, .csv")
     
-    def _parse_xlsx(self) -> Tuple[Optional[str], Optional[datetime], Dict[str, List[str]]]:
-        """Парсит XLSX файл"""
-        parser = XLSXParser(str(self.filepath))
-        main_name, main_date, objects_dict = parser.parse()
-        return main_name, main_date, objects_dict
+    def _parse_docx(self) -> Tuple[Optional[str], Optional[str], List[Dict[str, any]]]:
+        """Парсит DOCX файл"""
+        parser = DOCXParser(str(self.filepath))
+        main_name, main_date, mappings = parser.parse()
+        
+        # Сохраняем предупреждения
+        self._warnings = parser.get_warnings()
+        
+        # Логируем
+        for warn in self._warnings:
+            print(f"[WARN] {warn}")
+        
+        return main_name, main_date, mappings
     
-    def _parse_csv(self) -> Tuple[Optional[str], Optional[datetime], Dict[str, List[str]]]:
-        """Парсит CSV файл"""
+    def _parse_csv(self) -> Tuple[Optional[str], Optional[str], List[Dict[str, any]]]:
+        """Парсит CSV файл (старая логика, адаптирована под новый формат)"""
         rows = self._read_csv()
         if not rows:
-            return None, None, {}
+            return None, None, []
         
         self._detect_header(rows[0])
         data_rows = rows[1:] if self._has_header and len(rows) > 1 else rows
@@ -49,9 +62,9 @@ class SurveyParser:
         if not self._headers:
             self._headers = rows[0] if rows else []
         
-        objects_dict = self._parse_rows(data_rows)
+        mappings = self._parse_csv_rows(data_rows)
         
-        return self._main_name, self._main_date, objects_dict
+        return self._main_name, self._main_date, mappings
     
     def _read_csv(self) -> List[List[str]]:
         """Читает CSV файл"""
@@ -75,93 +88,97 @@ class SurveyParser:
     def _has_header_keywords(self, row: List[str]) -> bool:
         """Проверяет наличие ключевых слов в заголовке"""
         keywords = ['название', 'name', 'объект', 'object', 'obj',
-                   'время', 'time', 'дата', 'date', 'datetime', 'timestamp',
-                   'конец', 'end', 'начало', 'start']
+                   'имя файла', 'file', 'filename', 'фото', 'label']
         combined = ' '.join(h.strip().lower() for h in row)
         return any(kw in combined for kw in keywords)
     
-    def _find_column_indices(self) -> tuple[Optional[int], Optional[int], Optional[int]]:
-        """Находит индексы колонок с названием, началом и концом"""
+    def _find_csv_column_indices(self) -> tuple[Optional[int], Optional[int], Optional[int]]:
+        """Находит индексы колонок с названием, именами файлов и подписью"""
         header_lower = [h.strip().lower() for h in self._headers]
         
         name_idx = None
-        start_idx = None
-        end_idx = None
+        files_idx = None
+        label_idx = None
         
-        name_keywords = ['название', 'name', 'объект', 'object', 'obj', 'элемент', 'item']
+        name_keywords = ['название', 'name', 'объект', 'object', 'obj']
         for i, h in enumerate(header_lower):
             if any(k in h for k in name_keywords):
                 name_idx = i
                 break
         
-        time_keywords = ['время', 'time', 'дата', 'date', 'datetime', 'timestamp']
+        files_keywords = ['имя файла', 'файл', 'file', 'filename']
         for i, h in enumerate(header_lower):
-            if any(k in h for k in time_keywords):
-                if start_idx is None:
-                    start_idx = i
-                else:
-                    end_idx = i
-                    break
+            if any(k in h for k in files_keywords):
+                files_idx = i
+                break
         
-        end_keywords = ['конец', 'end', 'окончание', 'finish', 'stop', 'до']
+        label_keywords = ['наименование фото', 'фото', 'label', 'подпись']
         for i, h in enumerate(header_lower):
-            if any(k in h for k in end_keywords):
-                end_idx = i
+            if any(k in h for k in label_keywords):
+                label_idx = i
                 break
         
         if name_idx is None:
             name_idx = 0
-        if start_idx is None:
-            start_idx = 1 if len(self._headers) > 1 else 0
+        if files_idx is None:
+            files_idx = 1 if len(self._headers) > 1 else 0
+        if label_idx is None:
+            label_idx = 2 if len(self._headers) > 2 else 1
             
-        return name_idx, start_idx, end_idx
+        return name_idx, files_idx, label_idx
     
-    def _parse_rows(self, rows: List[List[str]]) -> Dict[str, List[str]]:
-        """
-        Парсит строки данных из CSV
-        Возвращает словарь: {название_объекта: [время1, время2, ...]}
-        """
-        name_idx, start_idx, end_idx = self._find_column_indices()
-        objects_dict = {}
+    def _parse_csv_rows(self, rows: List[List[str]]) -> List[Dict[str, any]]:
+        """Парсит строки данных из CSV"""
+        name_idx, files_idx, label_idx = self._find_csv_column_indices()
+        mappings = []
         
-        # Пытаемся определить дату из первой строки
-        if rows and start_idx is not None and start_idx < len(rows[0]):
-            try:
-                first_time = parse_datetime(rows[0][start_idx].strip())
-                self._main_date = first_time
-            except:
-                self._main_date = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        for row_idx, row in enumerate(rows, start=1):
+            if len(row) <= max(name_idx, files_idx, label_idx):
+                continue
+            
+            object_name = row[name_idx].strip() if name_idx < len(row) else ''
+            if not object_name:
+                continue
+            
+            norm_object = normalize_object_name(object_name)
+            if not norm_object:
+                continue
+            
+            files_text = row[files_idx].strip() if files_idx < len(row) else ''
+            source_files = self._split_filenames(files_text)
+            if not source_files:
+                continue
+            
+            label = row[label_idx].strip() if label_idx < len(row) else ''
+            label = normalize_object_name(label) or f"{norm_object}_без_названия"
+            
+            mappings.append({
+                'object': norm_object,
+                'label': label,
+                'source_files': source_files
+            })
         
-        for row in rows:
-            if len(row) <= max(name_idx, start_idx, end_idx or 0):
-                continue
-            
-            name = row[name_idx].strip()
-            if not name:
-                continue
-            
-            # Нормализуем название
-            norm_name = normalize_object_name(name)
-            if not norm_name:
-                continue
-            
-            # Парсим время
-            time_str = row[start_idx].strip() if start_idx < len(row) else ''
-            if not time_str:
-                continue
-            
-            # Извлекаем все времена
-            times = extract_times_from_string(time_str)
-            if not times:
-                continue
-            
-            # Добавляем в словарь
-            if norm_name in objects_dict:
-                existing = set(objects_dict[norm_name])
-                for t in times:
-                    if t not in existing:
-                        objects_dict[norm_name].append(t)
-            else:
-                objects_dict[norm_name] = times
+        return mappings
+    
+    def _split_filenames(self, text: str) -> List[str]:
+        """Разбивает строку с именами файлов на список"""
+        if not text:
+            return []
         
-        return objects_dict
+        import re
+        parts = re.split(r'[;\t\n\r,]\s*|\s+', text)
+        filenames = []
+        
+        for part in parts:
+            part = part.strip()
+            if not part:
+                continue
+            name_without_ext = re.sub(r'\.[^.]+$', '', part)
+            if name_without_ext:
+                filenames.append(name_without_ext)
+        
+        return filenames
+    
+    def get_warnings(self) -> List[str]:
+        """Возвращает список предупреждений"""
+        return self._warnings
